@@ -1,0 +1,297 @@
+openapi: 3.1.0
+info:
+  title: TripSphere API
+  version: 1.0.0
+  description: Educational booking API. Payments and refunds are simulated; no real money is processed.
+servers:
+  - url: http://localhost:4000/api/v1
+tags:
+  - name: Search
+  - name: Accounts
+  - name: Booking
+paths:
+  /search:
+    get:
+      tags: [Search]
+      summary: Search available room rates
+      parameters:
+        - { in: query, name: destination, required: true, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: checkIn, required: true, schema: { type: string, format: date } }
+        - { in: query, name: checkOut, required: true, schema: { type: string, format: date } }
+        - { in: query, name: guests, schema: { type: integer, minimum: 1, maximum: 16, default: 2 } }
+        - { in: query, name: minPrice, schema: { type: integer, minimum: 0, description: Minor currency units, e.g. paise or cents } }
+        - { in: query, name: maxPrice, schema: { type: integer, minimum: 0 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200': { description: Available rates, ranking metadata, and count }
+        '400': { description: Invalid dates or search filters }
+        '503': { description: Database unavailable }
+  /destinations/analytics:
+    get:
+      tags: [Search]
+      summary: Aggregate available destinations for a date range
+      parameters:
+        - { in: query, name: checkIn, required: true, schema: { type: string, format: date } }
+        - { in: query, name: checkOut, required: true, schema: { type: string, format: date } }
+        - { in: query, name: guests, schema: { type: integer, minimum: 1, maximum: 16, default: 2 } }
+      responses:
+        '200': { description: Destination counts and currency-scoped price summaries }
+        '400': { description: Invalid date range }
+        '503': { description: Database or pricing/search service unavailable }
+  /properties/{propertyId}:
+    get:
+      tags: [Search]
+      summary: Read a property and its available rooms
+      parameters:
+        - { in: path, name: propertyId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: checkIn, required: true, schema: { type: string, format: date } }
+        - { in: query, name: checkOut, required: true, schema: { type: string, format: date } }
+        - { in: query, name: guests, schema: { type: integer, minimum: 1, maximum: 16, default: 2 } }
+      responses:
+        '200': { description: Property detail and available rates }
+        '400': { description: Invalid input }
+        '404': { description: Property not found }
+  /manager/properties:
+    get:
+      tags: [Accounts]
+      summary: List properties owned by the signed-in manager
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Manager properties with room and rate details }
+        '403': { description: Caller is not a property manager or administrator }
+    post:
+      tags: [Accounts]
+      summary: Create a property owned by the signed-in manager
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug, city, countryCode, timezone]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 160 }
+                slug: { type: string, maxLength: 160 }
+                city: { type: string, maxLength: 100 }
+                countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+                timezone: { type: string, maxLength: 64 }
+                description: { type: string, maxLength: 2000 }
+      responses:
+        '201': { description: Property created }
+        '403': { description: Caller is not a property manager or administrator }
+  /manager/properties/{propertyId}/room-types:
+    post:
+      tags: [Accounts]
+      summary: Add a room type to a property the caller owns
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: propertyId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, capacity, sellableUnits]
+              properties:
+                name: { type: string }
+                capacity: { type: integer, minimum: 1, maximum: 16 }
+                sellableUnits: { type: integer, minimum: 1, maximum: 1000 }
+      responses:
+        '201': { description: Room type created }
+        '404': { description: Owned property not found }
+  /manager/room-types/{roomTypeId}/rates:
+    post:
+      tags: [Accounts]
+      summary: Add a nightly rate to a room type the caller manages
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: roomTypeId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, currency, nightlyMinorUnits]
+              properties:
+                name: { type: string }
+                currency: { type: string, pattern: '^[A-Z]{3}$' }
+                nightlyMinorUnits: { type: integer, minimum: 0 }
+      responses:
+        '201': { description: Rate plan created }
+        '404': { description: Owned room type not found }
+  /auth/register:
+    post:
+      tags: [Accounts]
+      summary: Register a traveler
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, fullName]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 12, maxLength: 72 }
+                fullName: { type: string, minLength: 1, maxLength: 120 }
+      responses:
+        '201': { description: Traveler and access token }
+        '400': { description: Invalid account data }
+        '409': { description: Email already in use }
+  /auth/login:
+    post:
+      tags: [Accounts]
+      summary: Sign in a traveler
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, maxLength: 72 }
+      responses:
+        '200': { description: Traveler and access token }
+        '401': { description: Invalid credentials }
+  /holds:
+    post:
+      tags: [Booking]
+      summary: Create an expiring room inventory hold
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roomTypeId, ratePlanId, checkIn, checkOut, quantity]
+              properties:
+                roomTypeId: { type: string, format: uuid }
+                ratePlanId: { type: string, format: uuid }
+                checkIn: { type: string, format: date }
+                checkOut: { type: string, format: date }
+                quantity: { type: integer, minimum: 1, maximum: 10 }
+      responses:
+        '201': { description: Hold created }
+        '200': { description: Idempotent replay }
+        '401': { description: Missing or invalid access token }
+        '409': { description: Inventory unavailable }
+  /reservations:
+    get:
+      tags: [Booking]
+      summary: List the signed-in traveler's reservations
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Up to 100 reservations owned by the traveler }
+        '401': { description: Missing or invalid access token }
+    post:
+      tags: [Booking]
+      summary: Create a pending-payment reservation from a hold
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [holdId]
+              properties:
+                holdId: { type: string, format: uuid }
+      responses:
+        '201': { description: Reservation created with immutable price snapshot }
+        '401': { description: Missing or invalid access token }
+        '409': { description: Hold expired or already converted }
+  /reservations/{reservationId}/pay:
+    post:
+      tags: [Booking]
+      summary: Simulate payment success or failure
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: reservationId, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome]
+              properties:
+                outcome: { type: string, enum: [succeeded, failed] }
+      responses:
+        '200': { description: Sandbox payment result }
+        '401': { description: Missing or invalid access token }
+        '409': { description: Reservation state conflict }
+  /reservations/{reservationId}/cancel:
+    post:
+      tags: [Booking]
+      summary: Cancel a reservation under its cancellation terms
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: reservationId, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '201': { description: Cancellation and refund state }
+        '401': { description: Missing or invalid access token }
+        '409': { description: Reservation is not cancellable }
+  /refunds/{refundId}/process:
+    post:
+      tags: [Booking]
+      summary: Simulate processing a pending refund
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: refundId, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome]
+              properties:
+                outcome: { type: string, enum: [succeeded, failed] }
+      responses:
+        '200': { description: Sandbox refund result }
+        '401': { description: Missing or invalid access token }
+        '409': { description: Refund state conflict }
+  /webhooks/sandbox/payment:
+    post:
+      tags: [Booking]
+      summary: Reconcile a signed, deduplicated sandbox payment callback
+      parameters:
+        - { in: header, name: X-Sandbox-Event-Id, required: true, schema: { type: string, maxLength: 128 } }
+        - { in: header, name: X-Sandbox-Signature, required: true, description: HMAC-SHA256 hex digest over eventId.reservationId.outcome, schema: { type: string, pattern: '^[A-Fa-f0-9]{64}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reservationId, outcome]
+              properties:
+                reservationId: { type: string, format: uuid }
+                outcome: { type: string, enum: [succeeded, failed] }
+      responses:
+        '200': { description: Payment callback reconciled or safely replayed }
+        '401': { description: Invalid callback signature }
+        '409': { description: Event ID conflict or invalid reservation state }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 128 }

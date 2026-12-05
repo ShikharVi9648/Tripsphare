@@ -1,0 +1,51 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build api web pricing-search
+  pricing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install -r services/pricing/requirements.txt
+      - run: cd services/pricing && pytest
+  web-api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: tripsphere
+          POSTGRES_USER: tripsphere
+          POSTGRES_PASSWORD: tripsphere
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tripsphere -d tripsphere"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://tripsphere:tripsphere@localhost:5432/tripsphere
+      TEST_DATABASE_URL: postgresql://tripsphere:tripsphere@localhost:5432/tripsphere
+      JWT_SECRET: ci-only-trip-sphere-secret-with-more-than-32-bytes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tripsphere/api migrate
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build

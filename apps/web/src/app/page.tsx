@@ -1,0 +1,17 @@
+const stays = [
+  { id: "00000000-0000-4000-8000-000000000201", name: "Ubud Garden Stay", place: "Ubud, Bali", price: "Rp 850,000", type: "Garden hotel", image: "🌴", tone: "sand" },
+  { id: "00000000-0000-4000-8000-000000000202", name: "Seminyak Coast House", place: "Seminyak, Bali", price: "Rp 1,250,000", type: "Coastal stay", image: "🏛️", tone: "blue" },
+  { id: "00000000-0000-4000-8000-000000000203", name: "Panaji River Rooms", place: "Panaji, Goa", price: "₹6,800", type: "River guesthouse", image: "🍋", tone: "olive" },
+];
+
+export default function Home() {
+  return <main>
+    <header className="topbar"><a className="brand" href="#home"><span className="brand-mark">t</span> tripsphere</a><nav aria-label="Main navigation"><a href="#stays">Explore</a><a href="#about">Our story</a></nav><a className="host-link" href="/host">Become a host <span>↗</span></a></header>
+    <section className="hero" id="home"><div className="hero-copy"><p className="eyebrow">THE WORLD, WELL FOUND</p><h1>Find your<br/><em>somewhere.</em></h1><p className="intro">Beautiful places, chosen with care.<br/>Room for the kind of trip you remember.</p></div><div className="sun-orbit" aria-hidden="true"><div className="sun">✳</div><span>GO A LITTLE<br/>FURTHER</span></div>
+      <form className="search-panel" action="/search"><label className="search-field"><span>GOING TO</span><input name="destination" placeholder="Where to?" required aria-label="Destination"/></label><label className="search-field"><span>CHECK IN</span><input name="checkIn" type="date" required aria-label="Check in"/></label><label className="search-field"><span>CHECK OUT</span><input name="checkOut" type="date" required aria-label="Check out"/></label><label className="search-field guests"><span>WHO'S COMING</span><select name="guests" defaultValue="2"><option value="1">1 guest</option><option value="2">2 guests</option><option value="3">3 guests</option><option value="4">4 guests</option></select></label><button aria-label="Search stays" className="search-button">⌕</button></form>
+    </section>
+    <section className="curated" id="stays"><div className="section-heading"><div><p className="eyebrow">A GOOD PLACE TO START</p><h2>Somewhere special.</h2></div><a href="/search" className="all-link">See all stays <span>↗</span></a></div><div className="stay-grid">{stays.map((stay) => <article className="stay-card" key={stay.name}><a href={`/stays/${stay.id}?checkIn=2027-02-10&checkOut=2027-02-12&guests=2`} className={`stay-image ${stay.tone}`} aria-label={`Explore ${stay.name}`}><span className="stay-emoji" aria-hidden="true">{stay.image}</span><span className="heart" aria-hidden="true">♡</span><span className="image-caption">{stay.type}</span></a><div className="stay-meta"><div><h3>{stay.name}</h3><p>{stay.place}</p><span className="stay-sub">Demo inventory</span></div></div><p className="price"><strong>{stay.price}</strong> night <span>·</span> <u>sample rate</u></p></article>)}</div></section>
+    <section className="note" id="about"><p className="eyebrow">LESS SCROLLING, MORE SOUL</p><p>We believe the best trips start<br/>with a place that <em>feels like you.</em></p><a href="/search">Find your kind of stay <span>↗</span></a></section>
+    <footer><a className="brand" href="#home"><span className="brand-mark">t</span> tripsphere</a><span>Go well. Stay awhile.</span><a href="/host">For hosts ↗</a></footer>
+  </main>;
+}

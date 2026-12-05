@@ -1,0 +1,50 @@
+{
+  "info": {
+    "name": "TripSphere API v1",
+    "description": "Local sandbox collection. Run search first, then set roomTypeId and ratePlanId from a result. All payment outcomes are simulated.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api/v1" },
+    { "key": "destination", "value": "Bali" },
+    { "key": "checkIn", "value": "2027-02-10" },
+    { "key": "checkOut", "value": "2027-02-12" },
+    { "key": "guests", "value": "2" },
+    { "key": "email", "value": "traveler@example.test" },
+    { "key": "password", "value": "local-development-password" },
+    { "key": "fullName", "value": "Demo Traveler" },
+    { "key": "accessToken", "value": "" },
+    { "key": "roomTypeId", "value": "" },
+    { "key": "ratePlanId", "value": "" },
+    { "key": "holdId", "value": "" },
+    { "key": "reservationId", "value": "" },
+    { "key": "refundId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Search",
+      "item": [
+        { "name": "Search available rooms", "request": { "method": "GET", "url": "{{baseUrl}}/search?destination={{destination}}&checkIn={{checkIn}}&checkOut={{checkOut}}&guests={{guests}}" } },
+        { "name": "Destination analytics", "request": { "method": "GET", "url": "{{baseUrl}}/destinations/analytics?checkIn={{checkIn}}&checkOut={{checkOut}}&guests={{guests}}" } }
+      ]
+    },
+    {
+      "name": "Account",
+      "item": [
+        { "name": "Register traveler", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"fullName\": \"{{fullName}}\"\n}" }, "url": "{{baseUrl}}/auth/register" } },
+        { "name": "Log in", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}" }, "url": "{{baseUrl}}/auth/login" } }
+      ]
+    },
+    {
+      "name": "Booking (authenticated)",
+      "item": [
+        { "name": "List traveler itinerary", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/reservations" } },
+        { "name": "Create 10-minute hold", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }, { "key": "Idempotency-Key", "value": "{{$guid}}" }], "body": { "mode": "raw", "raw": "{\n  \"roomTypeId\": \"{{roomTypeId}}\",\n  \"ratePlanId\": \"{{ratePlanId}}\",\n  \"checkIn\": \"{{checkIn}}\",\n  \"checkOut\": \"{{checkOut}}\",\n  \"quantity\": 1\n}" }, "url": "{{baseUrl}}/holds" } },
+        { "name": "Create reservation", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"holdId\": \"{{holdId}}\"\n}" }, "url": "{{baseUrl}}/reservations" } },
+        { "name": "Sandbox payment success", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }, { "key": "Idempotency-Key", "value": "{{$guid}}" }], "body": { "mode": "raw", "raw": "{\n  \"outcome\": \"succeeded\"\n}" }, "url": "{{baseUrl}}/reservations/{{reservationId}}/pay" } },
+        { "name": "Cancel reservation", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Idempotency-Key", "value": "{{$guid}}" }], "url": "{{baseUrl}}/reservations/{{reservationId}}/cancel" } },
+        { "name": "Process sandbox refund", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }, { "key": "Idempotency-Key", "value": "{{$guid}}" }], "body": { "mode": "raw", "raw": "{\n  \"outcome\": \"succeeded\"\n}" }, "url": "{{baseUrl}}/refunds/{{refundId}}/process" } }
+      ]
+    }
+  ]
+}
